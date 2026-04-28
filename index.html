@@ -2,9 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Scalable Math Quiz System</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+<title>Math Quiz Mobile</title>
 
 <style>
+* {
+  box-sizing: border-box;
+}
+
 body {
   font-family: Arial;
   margin: 0;
@@ -13,7 +19,7 @@ body {
   justify-content: center;
   align-items: center;
 
-  background: url("logo.png") center/300px no-repeat;
+  background: url("logo.png") center/250px no-repeat;
   background-color: #0f172a;
 }
 
@@ -22,7 +28,7 @@ body::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: rgba(15, 23, 42, 0.92);
+  background: rgba(15, 23, 42, 0.93);
   z-index: 0;
 }
 
@@ -30,52 +36,134 @@ body::before {
   position: relative;
   z-index: 1;
   background: #1e293b;
-  padding: 25px;
-  border-radius: 12px;
-  width: 430px;
-  box-shadow: 0 0 20px rgba(0,0,0,0.6);
+  width: 95%;
+  max-width: 420px;
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: 0 0 18px rgba(0,0,0,0.6);
 }
 
+/* LOGO */
 .logo {
-  width: 80px;
+  width: 70px;
   display: block;
-  margin: 0 auto 10px auto;
+  margin: 0 auto 8px auto;
 }
 
 h2 {
   text-align: center;
-}
-
-input, button {
-  width: 100%;
-  padding: 10px;
-  margin-top: 8px;
-  border-radius: 6px;
-  border: none;
-}
-
-button {
-  background: #2563eb;
+  font-size: 18px;
+  margin: 10px 0;
   color: white;
+}
+
+/* INPUTS */
+input {
+  width: 100%;
+  padding: 14px;
+  margin-top: 10px;
+  border-radius: 8px;
+  border: none;
+  font-size: 15px;
+}
+
+/* BUTTONS */
+button {
+  width: 100%;
+  padding: 14px;
+  margin-top: 10px;
+  border-radius: 10px;
+  border: none;
+  font-size: 16px;
+  font-weight: bold;
   cursor: pointer;
 }
 
-button:hover { background:#1d4ed8; }
+button:active {
+  transform: scale(0.98);
+}
 
-.quit { background:#dc2626; }
+.btn {
+  background: #334155;
+  color: white;
+}
 
-.btn { background:#334155; }
+.start {
+  background: #2563eb;
+  color: white;
+}
 
+.start:hover { background:#1d4ed8; }
+
+.quit {
+  background: #dc2626;
+  color: white;
+}
+
+/* QUESTION */
+#question {
+  font-size: 18px;
+  margin: 12px 0;
+  text-align: center;
+  color: white;
+}
+
+/* TOP BAR */
+.top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #cbd5e1;
+  margin-bottom: 10px;
+}
+
+/* ANSWERS */
+#answers {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ANSWER BUTTONS (BIG TOUCH TARGETS) */
+.answer-btn {
+  padding: 16px;
+  font-size: 16px;
+  border-radius: 12px;
+  border: none;
+  background: #334155;
+  color: white;
+}
+
+.answer-btn:active {
+  transform: scale(0.98);
+}
+
+/* RESULT COLORS */
 .correct { background:#16a34a !important; }
 .wrong { background:#dc2626 !important; }
 
+/* RESULT SCREEN */
 .hidden { display:none; }
 
-.top {
-  display:flex;
-  justify-content:space-between;
-  font-size:14px;
-  margin-bottom:10px;
+.result {
+  text-align: center;
+  color: white;
+}
+
+/* MOBILE TWEAKS */
+@media (max-width: 480px) {
+  .container {
+    padding: 14px;
+  }
+
+  input {
+    padding: 12px;
+  }
+
+  button {
+    padding: 14px;
+    font-size: 15px;
+  }
 }
 </style>
 </head>
@@ -87,17 +175,18 @@ button:hover { background:#1d4ed8; }
 <!-- LANDING -->
 <div id="landing">
   <img src="logo.png" class="logo">
-  <h2>Quiz Setup</h2>
+  <h2>Math Quiz</h2>
 
-  <input type="number" id="numQuestions" placeholder="Number of Questions">
-  <input type="number" id="roundTime" placeholder="Round Duration (minutes)">
-  <input type="number" id="secondsPerQ" placeholder="Seconds per Question (7–15)">
+  <input type="number" id="numQuestions" placeholder="Questions">
+  <input type="number" id="roundTime" placeholder="Minutes">
+  <input type="number" id="secondsPerQ" placeholder="7–15 sec per question">
 
-  <button onclick="startQuiz()">Start Quiz</button>
+  <button class="start" onclick="startQuiz()">Start</button>
 </div>
 
 <!-- QUIZ -->
 <div id="quiz" class="hidden">
+
   <img src="logo.png" class="logo">
 
   <div class="top">
@@ -113,29 +202,24 @@ button:hover { background:#1d4ed8; }
 </div>
 
 <!-- RESULT -->
-<div id="result" class="hidden">
-  <h2>Quiz Finished</h2>
+<div id="result" class="hidden result">
+  <h2>Finished</h2>
   <p id="finalScore"></p>
   <button onclick="restartQuiz()">Restart</button>
-  <button onclick="goHome()">Main Menu</button>
+  <button onclick="goHome()">Home</button>
 </div>
 
 </div>
 
 <script>
 
-/* ---------------- STATE ---------------- */
-let questions = [];
-let current = 0;
-let score = 0;
-
-let timer;
-let roundTimer;
-let timeLeftQ;
-let timeLeftRound;
-
-/* ---------------- QUESTION BANK (SAFE FOR 1000+) ---------------- */
+/* ---------------- SAMPLE BANK ---------------- */
 const questionBank = [
+{q:"12 + 8 = ?", a:{A:"18",B:"20",C:"22"}, c:"B"},
+{q:"7 × 6 = ?", a:{A:"42",B:"40",C:"36"}, c:"A"},
+{q:"25% of 40?", a:{A:"5",B:"10",C:"15"}, c:"B"},
+{q:"15 - 9 = ?", a:{A:"6",B:"7",C:"5"}, c:"A"},
+{q:"9 × 9 = ?", a:{A:"81",B:"72",C:"90"}, c:"A"},
 {q:"12 + 8 = ?", a:{A:"18",B:"20",C:"22"}, c:"B"},
 {q:"7 × 6 = ?", a:{A:"42",B:"40",C:"36"}, c:"A"},
 {q:"25% of 40?", a:{A:"5",B:"10",C:"15"}, c:"B"},
@@ -293,194 +377,146 @@ const questionBank = [
 {q:"0 × 9 = ?", a:{A:"9",B:"0",C:"1"}, c:"B"},
 {q:"1 × 100 = ?", a:{A:"100",B:"90",C:"110"}, c:"A"},
 {q:"99 + 1 = ?", a:{A:"100",B:"101",C:"99"}, c:"A"}
-
 ];
 
-/* ---------------- SAFE PARTIAL SHUFFLE ---------------- */
-function pickQuestions(bank, count){
-  const arr = [...bank];
-
-  const max = arr.length;
-  const n = Math.min(Math.max(count, 1), max);
-
-  // Fisher-Yates partial shuffle (only up to n)
-  for(let i=0;i<n;i++){
-    let j = i + Math.floor(Math.random() * (max - i));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-
-  return arr.slice(0, n);
-}
+/* ---------------- STATE ---------------- */
+let questions=[], current=0, score=0;
+let timer, roundTimer, timeLeftQ, timeLeftRound;
 
 /* ---------------- SHUFFLE ---------------- */
-function shuffle(arr){
-  let a = [...arr];
-  for(let i=a.length-1;i>0;i--){
-    let j = Math.floor(Math.random()*(i+1));
-    [a[i],a[j]]=[a[j],a[i]];
+function shuffle(a){
+  let arr=[...a];
+  for(let i=arr.length-1;i>0;i--){
+    let j=Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]]=[arr[j],arr[i]];
   }
-  return a;
+  return arr;
 }
 
-/* ---------------- RANDOMIZE ANSWERS ---------------- */
+function pickQuestions(bank,n){
+  return shuffle(bank).slice(0, Math.min(n, bank.length));
+}
+
 function randomize(q){
-  let entries = Object.entries(q.a);
-  let shuffled = shuffle(entries);
+  let e=Object.entries(q.a);
+  let s=shuffle(e);
+  let labels=["A","B","C"];
+  let na={}, nc;
 
-  let labels = ["A","B","C"];
-  let newA = {};
-  let newC;
-
-  shuffled.forEach((x,i)=>{
-    newA[labels[i]] = x[1];
-    if(x[0] === q.c) newC = labels[i];
+  s.forEach((x,i)=>{
+    na[labels[i]]=x[1];
+    if(x[0]===q.c) nc=labels[i];
   });
 
-  return {q:q.q, a:newA, c:newC};
+  return {q:q.q,a:na,c:nc};
 }
 
 /* ---------------- START ---------------- */
 function startQuiz(){
-  let numQ = parseInt(document.getElementById("numQuestions").value);
-  let roundMin = parseInt(document.getElementById("roundTime").value);
-  let secQ = parseInt(document.getElementById("secondsPerQ").value);
+  let n=parseInt(numQuestions.value);
+  let r=parseInt(roundTime.value);
+  let s=parseInt(secondsPerQ.value);
 
-  // SAFE VALIDATION (no hard limits like 20)
-  if (
-    isNaN(numQ) || numQ < 1 ||
-    isNaN(roundMin) || roundMin < 1 ||
-    isNaN(secQ) || secQ < 7 || secQ > 15
-  ) {
-    alert("Check inputs:\nQuestions >=1\nRound >=1 min\nSeconds 7–15");
+  if(isNaN(n)||isNaN(r)||isNaN(s)||s<7||s>15||n<1||r<1){
+    alert("Check inputs");
     return;
   }
 
-  questions = pickQuestions(questionBank, numQ).map(randomize);
+  questions=pickQuestions(questionBank,n).map(randomize);
+  current=0; score=0;
 
-  current = 0;
-  score = 0;
+  timeLeftRound=r*60;
 
-  timeLeftRound = roundMin * 60;
-
-  document.getElementById("landing").classList.add("hidden");
-  document.getElementById("quiz").classList.remove("hidden");
+  landing.classList.add("hidden");
+  quiz.classList.remove("hidden");
 
   startRoundTimer();
-  loadQuestion();
+  loadQ();
 }
 
-/* ---------------- ROUND TIMER ---------------- */
+/* ---------------- ROUND ---------------- */
 function startRoundTimer(){
-  roundTimer = setInterval(()=>{
+  roundTimer=setInterval(()=>{
     timeLeftRound--;
-
-    document.getElementById("roundTimer").innerText =
-      "Round: " + timeLeftRound + "s";
-
-    if(timeLeftRound <= 0){
-      endQuiz();
-    }
+    roundTimerEl.innerText="Round "+timeLeftRound+"s";
+    if(timeLeftRound<=0) end();
   },1000);
 }
 
-/* ---------------- LOAD QUESTION ---------------- */
-function loadQuestion(){
+/* ---------------- LOAD ---------------- */
+function loadQ(){
   clearInterval(timer);
-  document.getElementById("answers").innerHTML = "";
+  answers.innerHTML="";
 
-  let q = questions[current];
+  let q=questions[current];
 
-  document.getElementById("question").innerText = q.q;
-  document.getElementById("progress").innerText =
-    `Q ${current+1}/${questions.length}`;
+  question.innerText=q.q;
+  progress.innerText=`${current+1}/${questions.length}`;
 
   for(let k in q.a){
-    let b = document.createElement("button");
-    b.innerText = k + ": " + q.a[k];
-    b.className = "btn";
-    b.dataset.key = k;
-    b.onclick = select;
-    document.getElementById("answers").appendChild(b);
+    let b=document.createElement("button");
+    b.className="answer-btn";
+    b.innerText=k+": "+q.a[k];
+    b.dataset.k=k;
+    b.onclick=select;
+    answers.appendChild(b);
   }
 
   startQTimer();
 }
 
-/* ---------------- QUESTION TIMER ---------------- */
+/* ---------------- TIMER ---------------- */
 function startQTimer(){
-  timeLeftQ = parseInt(document.getElementById("secondsPerQ").value);
+  timeLeftQ=parseInt(secondsPerQ.value);
+  timerEl.innerText=timeLeftQ+"s";
 
-  document.getElementById("timer").innerText = timeLeftQ + "s";
-
-  timer = setInterval(()=>{
+  timer=setInterval(()=>{
     timeLeftQ--;
-    document.getElementById("timer").innerText = timeLeftQ + "s";
-
-    if(timeLeftQ <= 0){
-      clearInterval(timer);
-      reveal(null);
-    }
+    timerEl.innerText=timeLeftQ+"s";
+    if(timeLeftQ<=0){clearInterval(timer); reveal(null);}
   },1000);
 }
 
 /* ---------------- ANSWER ---------------- */
 function select(e){
   clearInterval(timer);
-  reveal(e.target.dataset.key);
+  reveal(e.target.dataset.k);
 }
 
 /* ---------------- REVEAL ---------------- */
 function reveal(sel){
-  let correct = questions[current].c;
-  let btns = document.getElementById("answers").children;
+  let c=questions[current].c;
+  let btns=answers.children;
 
   for(let b of btns){
-    if(b.dataset.key === correct) b.classList.add("correct");
+    if(b.dataset.k===c) b.classList.add("correct");
     else b.classList.add("wrong");
-    b.disabled = true;
+    b.disabled=true;
   }
 
-  if(sel === correct) score += 5;
+  if(sel===c) score+=5;
 
-  setTimeout(next, 900);
-}
-
-/* ---------------- NEXT ---------------- */
-function next(){
-  current++;
-
-  if(current >= questions.length) endQuiz();
-  else loadQuestion();
+  setTimeout(()=>{current++; current>=questions.length?end():loadQ();},900);
 }
 
 /* ---------------- END ---------------- */
-function endQuiz(){
+function end(){
   clearInterval(timer);
   clearInterval(roundTimer);
 
-  document.getElementById("quiz").classList.add("hidden");
-  document.getElementById("result").classList.remove("hidden");
+  quiz.classList.add("hidden");
+  result.classList.remove("hidden");
 
-  document.getElementById("finalScore").innerText =
-    `Score: ${score}/${questions.length * 5}`;
+  finalScore.innerText=`Score ${score}/${questions.length*5}`;
 }
 
 /* ---------------- NAV ---------------- */
-function quitQuiz(){
-  clearInterval(timer);
-  clearInterval(roundTimer);
-  goHome();
-}
-
-function restartQuiz(){
-  document.getElementById("result").classList.add("hidden");
-  startQuiz();
-}
-
+function quitQuiz(){clearInterval(timer);clearInterval(roundTimer);goHome();}
+function restartQuiz(){result.classList.add("hidden");startQuiz();}
 function goHome(){
-  document.getElementById("quiz").classList.add("hidden");
-  document.getElementById("result").classList.add("hidden");
-  document.getElementById("landing").classList.remove("hidden");
+  quiz.classList.add("hidden");
+  result.classList.add("hidden");
+  landing.classList.remove("hidden");
 }
 
 </script>
