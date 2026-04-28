@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Scalable Math Quiz System</title>
+
+<style>
+body {
+  font-family: Arial;
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  background: url("logo.png") center/300px no-repeat;
+  background-color: #0f172a;
+}
+
+/* overlay */
+body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.92);
+  z-index: 0;
+}
+
+.container {
+  position: relative;
+  z-index: 1;
+  background: #1e293b;
+  padding: 25px;
+  border-radius: 12px;
+  width: 430px;
+  box-shadow: 0 0 20px rgba(0,0,0,0.6);
+}
+
+.logo {
+  width: 80px;
+  display: block;
+  margin: 0 auto 10px auto;
+}
+
+h2 {
+  text-align: center;
+}
+
+input, button {
+  width: 100%;
+  padding: 10px;
+  margin-top: 8px;
+  border-radius: 6px;
+  border: none;
+}
+
+button {
+  background: #2563eb;
+  color: white;
+  cursor: pointer;
+}
+
+button:hover { background:#1d4ed8; }
+
+.quit { background:#dc2626; }
+
+.btn { background:#334155; }
+
+.correct { background:#16a34a !important; }
+.wrong { background:#dc2626 !important; }
+
+.hidden { display:none; }
+
+.top {
+  display:flex;
+  justify-content:space-between;
+  font-size:14px;
+  margin-bottom:10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<!-- LANDING -->
+<div id="landing">
+  <img src="logo.png" class="logo">
+  <h2>Quiz Setup</h2>
+
+  <input type="number" id="numQuestions" placeholder="Number of Questions">
+  <input type="number" id="roundTime" placeholder="Round Duration (minutes)">
+  <input type="number" id="secondsPerQ" placeholder="Seconds per Question (7–15)">
+
+  <button onclick="startQuiz()">Start Quiz</button>
+</div>
+
+<!-- QUIZ -->
+<div id="quiz" class="hidden">
+  <img src="logo.png" class="logo">
+
+  <div class="top">
+    <span id="timer"></span>
+    <span id="progress"></span>
+    <span id="roundTimer"></span>
+  </div>
+
+  <div id="question"></div>
+  <div id="answers"></div>
+
+  <button class="quit" onclick="quitQuiz()">Quit</button>
+</div>
+
+<!-- RESULT -->
+<div id="result" class="hidden">
+  <h2>Quiz Finished</h2>
+  <p id="finalScore"></p>
+  <button onclick="restartQuiz()">Restart</button>
+  <button onclick="goHome()">Main Menu</button>
+</div>
+
+</div>
+
+<script>
+
+/* ---------------- STATE ---------------- */
+let questions = [];
+let current = 0;
+let score = 0;
+
+let timer;
+let roundTimer;
+let timeLeftQ;
+let timeLeftRound;
+
+/* ---------------- QUESTION BANK (SAFE FOR 1000+) ---------------- */
+const questionBank = [
+{q:"12 + 8 = ?", a:{A:"18",B:"20",C:"22"}, c:"B"},
+{q:"7 × 6 = ?", a:{A:"42",B:"40",C:"36"}, c:"A"},
+{q:"25% of 40?", a:{A:"5",B:"10",C:"15"}, c:"B"},
+{q:"15 - 9 = ?", a:{A:"6",B:"7",C:"5"}, c:"A"},
+{q:"9 × 9 = ?", a:{A:"81",B:"72",C:"90"}, c:"A"},
+{q:"12 + 8 = ?", a:{A:"18",B:"20",C:"22"}, c:"B"},
+{q:"7 × 6 = ?", a:{A:"42",B:"40",C:"36"}, c:"A"},
+{q:"25% of 40?", a:{A:"5",B:"10",C:"15"}, c:"B"},
+{q:"15 - 9 = ?", a:{A:"6",B:"7",C:"5"}, c:"A"},
+{q:"9 × 9 = ?", a:{A:"81",B:"72",C:"90"}, c:"A"},
+{q:"100 ÷ 5 = ?", a:{A:"25",B:"20",C:"30"}, c:"B"},
+{q:"Half of 60?", a:{A:"20",B:"25",C:"30"}, c:"C"},
+{q:"Area 5×4?", a:{A:"20",B:"25",C:"15"}, c:"A"},
+{q:"10% of 90?", a:{A:"8",B:"9",C:"10"}, c:"B"},
+{q:"3² = ?", a:{A:"6",B:"9",C:"12"}, c:"B"},
+
+{q:"Car 120km in 2h speed?", a:{A:"60km/h",B:"50km/h",C:"70km/h"}, c:"A"},
+{q:"15 apples minus 5?", a:{A:"10",B:"9",C:"8"}, c:"A"},
+{q:"5 books cost $10 each book?", a:{A:"2",B:"3",C:"4"}, c:"A"},
+{q:"Rectangle 6×3 area?", a:{A:"18",B:"20",C:"16"}, c:"A"},
+{q:"20% of 50?", a:{A:"5",B:"10",C:"15"}, c:"B"},
+
+{q:"8 × 7 = ?", a:{A:"54",B:"56",C:"58"}, c:"B"},
+{q:"90 ÷ 3 = ?", a:{A:"30",B:"25",C:"35"}, c:"A"},
+{q:"x+5=12 x=?", a:{A:"6",B:"7",C:"8"}, c:"B"},
+{q:"x/2=6 x=?", a:{A:"10",B:"11",C:"12"}, c:"C"},
+{q:"Perimeter 2×4 rectangle?", a:{A:"12",B:"10",C:"8"}, c:"A"},
+
+{q:"2 + 3 = ?", a:{A:"4",B:"5",C:"6"}, c:"B"},
+{q:"6 × 2 = ?", a:{A:"10",B:"12",C:"14"}, c:"B"},
+{q:"10 - 4 = ?", a:{A:"5",B:"6",C:"7"}, c:"B"},
+{q:"8 ÷ 2 = ?", a:{A:"2",B:"3",C:"4"}, c:"C"},
+{q:"7 + 9 = ?", a:{A:"15",B:"16",C:"17"}, c:"B"},
+{q:"5 × 5 = ?", a:{A:"20",B:"25",C:"30"}, c:"B"},
+{q:"20 - 8 = ?", a:{A:"10",B:"11",C:"12"}, c:"C"},
+{q:"16 ÷ 4 = ?", a:{A:"4",B:"5",C:"6"}, c:"A"},
+{q:"9 + 6 = ?", a:{A:"14",B:"15",C:"16"}, c:"B"},
+{q:"3 × 7 = ?", a:{A:"20",B:"21",C:"24"}, c:"B"},
+
+{q:"John has 5 apples and buys 5 more. Total?", a:{A:"9",B:"10",C:"11"}, c:"B"},
+{q:"Sara had 12 sweets, ate 4. Left?", a:{A:"6",B:"7",C:"8"}, c:"C"},
+{q:"A car travels 40km in 2 hours. Speed?", a:{A:"20km/h",B:"30km/h",C:"40km/h"}, c:"A"},
+{q:"If 1 pen costs $2, 3 pens cost?", a:{A:"5",B:"6",C:"7"}, c:"B"},
+{q:"A box has 10 balls, 3 removed. Remaining?", a:{A:"6",B:"7",C:"8"}, c:"B"},
+
+{q:"12 + 8 = ?", a:{A:"18",B:"20",C:"22"}, c:"B"},
+{q:"15 × 2 = ?", a:{A:"25",B:"30",C:"35"}, c:"B"},
+{q:"18 - 9 = ?", a:{A:"8",B:"9",C:"10"}, c:"B"},
+{q:"21 ÷ 3 = ?", a:{A:"6",B:"7",C:"8"}, c:"B"},
+{q:"14 + 5 = ?", a:{A:"18",B:"19",C:"20"}, c:"B"},
+
+{q:"25% of 20 = ?", a:{A:"4",B:"5",C:"6"}, c:"B"},
+{q:"50% of 30 = ?", a:{A:"10",B:"15",C:"20"}, c:"B"},
+{q:"10% of 80 = ?", a:{A:"6",B:"8",C:"10"}, c:"B"},
+{q:"20% of 50 = ?", a:{A:"5",B:"10",C:"15"}, c:"B"},
+{q:"75% of 40 = ?", a:{A:"20",B:"25",C:"30"}, c:"C"},
+
+{q:"x + 5 = 10, x = ?", a:{A:"4",B:"5",C:"6"}, c:"B"},
+{q:"x - 3 = 7, x = ?", a:{A:"9",B:"10",C:"11"}, c:"B"},
+{q:"2x = 8, x = ?", a:{A:"3",B:"4",C:"5"}, c:"B"},
+{q:"x/2 = 6, x = ?", a:{A:"10",B:"11",C:"12"}, c:"C"},
+{q:"x + 2 = 9, x = ?", a:{A:"6",B:"7",C:"8"}, c:"B"},
+
+{q:"Area of rectangle (4×5)?", a:{A:"18",B:"20",C:"22"}, c:"B"},
+{q:"Perimeter (2,3 rectangle)?", a:{A:"8",B:"10",C:"12"}, c:"B"},
+{q:"Square side 6 area?", a:{A:"30",B:"36",C:"42"}, c:"B"},
+{q:"Triangle angles sum?", a:{A:"180",B:"360",C:"90"}, c:"A"},
+{q:"Circle approx π?", a:{A:"3.14",B:"2.14",C:"4.14"}, c:"A"},
+
+{q:"7 × 8 = ?", a:{A:"54",B:"56",C:"58"}, c:"B"},
+{q:"9 × 9 = ?", a:{A:"81",B:"72",C:"90"}, c:"A"},
+{q:"11 × 3 = ?", a:{A:"30",B:"33",C:"36"}, c:"B"},
+{q:"6 × 7 = ?", a:{A:"42",B:"40",C:"44"}, c:"A"},
+{q:"8 × 8 = ?", a:{A:"64",B:"60",C:"68"}, c:"A"},
+
+{q:"100 ÷ 4 = ?", a:{A:"20",B:"25",C:"30"}, c:"B"},
+{q:"90 ÷ 3 = ?", a:{A:"30",B:"25",C:"35"}, c:"A"},
+{q:"60 ÷ 6 = ?", a:{A:"8",B:"9",C:"10"}, c:"C"},
+{q:"72 ÷ 8 = ?", a:{A:"8",B:"9",C:"10"}, c:"B"},
+{q:"81 ÷ 9 = ?", a:{A:"8",B:"9",C:"10"}, c:"B"},
+{q:"14 + 6 = ?", a:{A:"18",B:"20",C:"22"}, c:"B"},
+{q:"11 + 7 = ?", a:{A:"17",B:"18",C:"19"}, c:"B"},
+{q:"13 + 5 = ?", a:{A:"17",B:"18",C:"19"}, c:"B"},
+{q:"16 + 4 = ?", a:{A:"18",B:"19",C:"20"}, c:"C"},
+{q:"19 + 2 = ?", a:{A:"20",B:"21",C:"22"}, c:"B"},
+
+{q:"22 - 7 = ?", a:{A:"15",B:"14",C:"16"}, c:"A"},
+{q:"18 - 5 = ?", a:{A:"11",B:"12",C:"13"}, c:"C"},
+{q:"25 - 9 = ?", a:{A:"15",B:"16",C:"17"}, c:"B"},
+{q:"30 - 12 = ?", a:{A:"16",B:"17",C:"18"}, c:"C"},
+{q:"40 - 18 = ?", a:{A:"20",B:"21",C:"22"}, c:"C"},
+
+{q:"4 × 9 = ?", a:{A:"36",B:"34",C:"38"}, c:"A"},
+{q:"6 × 8 = ?", a:{A:"46",B:"48",C:"44"}, c:"B"},
+{q:"7 × 5 = ?", a:{A:"30",B:"35",C:"40"}, c:"B"},
+{q:"3 × 12 = ?", a:{A:"30",B:"36",C:"32"}, c:"B"},
+{q:"9 × 4 = ?", a:{A:"36",B:"34",C:"32"}, c:"A"},
+
+{q:"56 ÷ 7 = ?", a:{A:"7",B:"8",C:"9"}, c:"B"},
+{q:"63 ÷ 9 = ?", a:{A:"6",B:"7",C:"8"}, c:"B"},
+{q:"48 ÷ 6 = ?", a:{A:"6",B:"7",C:"8"}, c:"C"},
+{q:"72 ÷ 9 = ?", a:{A:"7",B:"8",C:"9"}, c:"C"},
+{q:"81 ÷ 3 = ?", a:{A:"27",B:"26",C:"25"}, c:"A"},
+
+{q:"2² + 3² = ?", a:{A:"13",B:"12",C:"14"}, c:"A"},
+{q:"5² = ?", a:{A:"20",B:"25",C:"30"}, c:"B"},
+{q:"6² = ?", a:{A:"30",B:"36",C:"42"}, c:"B"},
+{q:"7² = ?", a:{A:"47",B:"49",C:"51"}, c:"B"},
+{q:"10² = ?", a:{A:"90",B:"100",C:"110"}, c:"B"},
+
+{q:"1/2 of 80 = ?", a:{A:"30",B:"40",C:"50"}, c:"B"},
+{q:"1/4 of 64 = ?", a:{A:"14",B:"16",C:"18"}, c:"B"},
+{q:"1/3 of 60 = ?", a:{A:"18",B:"20",C:"22"}, c:"B"},
+{q:"3/5 of 50 = ?", a:{A:"28",B:"30",C:"32"}, c:"B"},
+{q:"2/5 of 100 = ?", a:{A:"40",B:"20",C:"30"}, c:"A"},
+
+{q:"Price $15 + $7 = ?", a:{A:"21",B:"22",C:"23"}, c:"B"},
+{q:"$30 - $12 = ?", a:{A:"16",B:"17",C:"18"}, c:"C"},
+{q:"$50 + $25 = ?", a:{A:"70",B:"75",C:"80"}, c:"B"},
+{q:"$100 - $45 = ?", a:{A:"55",B:"65",C:"45"}, c:"A"},
+{q:"$20 × 3 = ?", a:{A:"50",B:"60",C:"70"}, c:"B"},
+
+{q:"A train covers 90km in 3h speed?", a:{A:"30",B:"20",C:"40"}, c:"A"},
+{q:"60km in 1h speed?", a:{A:"50",B:"60",C:"70"}, c:"B"},
+{q:"150km in 5h speed?", a:{A:"25",B:"30",C:"35"}, c:"B"},
+{q:"200km in 4h speed?", a:{A:"40",B:"50",C:"60"}, c:"B"},
+{q:"120km in 6h speed?", a:{A:"20",B:"25",C:"30"}, c:"A"},
+
+{q:"If x + 10 = 25, x=?", a:{A:"14",B:"15",C:"16"}, c:"B"},
+{q:"If x - 4 = 9, x=?", a:{A:"12",B:"13",C:"14"}, c:"B"},
+{q:"If 3x = 18, x=?", a:{A:"5",B:"6",C:"7"}, c:"B"},
+{q:"If x/5 = 7, x=?", a:{A:"30",B:"35",C:"40"}, c:"B"},
+{q:"If 2x + 2 = 10, x=?", a:{A:"3",B:"4",C:"5"}, c:"B"},
+
+{q:"Rectangle 8×5 area?", a:{A:"35",B:"40",C:"45"}, c:"B"},
+{q:"Rectangle 10×3 area?", a:{A:"30",B:"20",C:"40"}, c:"A"},
+{q:"Square side 7 area?", a:{A:"42",B:"49",C:"56"}, c:"B"},
+{q:"Triangle sum angles?", a:{A:"180",B:"360",C:"90"}, c:"A"},
+{q:"Circle constant π approx?", a:{A:"3.12",B:"3.14",C:"3.16"}, c:"B"},
+
+{q:"Half of 120?", a:{A:"50",B:"60",C:"70"}, c:"B"},
+{q:"Quarter of 200?", a:{A:"40",B:"50",C:"60"}, c:"B"},
+{q:"10% of 300?", a:{A:"20",B:"30",C:"40"}, c:"B"},
+{q:"15% of 200?", a:{A:"25",B:"30",C:"35"}, c:"B"},
+{q:"5% of 1000?", a:{A:"40",B:"50",C:"60"}, c:"B"},
+
+{q:"A shop sells 3 items at $10 each total?", a:{A:"20",B:"30",C:"40"}, c:"B"},
+{q:"If 2 pens cost $6, 1 pen costs?", a:{A:"2",B:"3",C:"4"}, c:"B"},
+{q:"If 5 apples cost $15, 1 apple?", a:{A:"2",B:"3",C:"4"}, c:"B"},
+{q:"If 4 books cost $24, 1 book?", a:{A:"4",B:"6",C:"8"}, c:"B"},
+{q:"If 10 candies cost $5, 1 candy?", a:{A:"0.5",B:"1",C:"2"}, c:"A"},
+
+{q:"0 + 17 = ?", a:{A:"17",B:"18",C:"16"}, c:"A"},
+{q:"100 + 0 = ?", a:{A:"100",B:"90",C:"110"}, c:"A"},
+{q:"0 × 9 = ?", a:{A:"9",B:"0",C:"1"}, c:"B"},
+{q:"1 × 100 = ?", a:{A:"100",B:"90",C:"110"}, c:"A"},
+{q:"99 + 1 = ?", a:{A:"100",B:"101",C:"99"}, c:"A"}
+
+];
+
+/* ---------------- SAFE PARTIAL SHUFFLE ---------------- */
+function pickQuestions(bank, count){
+  const arr = [...bank];
+
+  const max = arr.length;
+  const n = Math.min(Math.max(count, 1), max);
+
+  // Fisher-Yates partial shuffle (only up to n)
+  for(let i=0;i<n;i++){
+    let j = i + Math.floor(Math.random() * (max - i));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+
+  return arr.slice(0, n);
+}
+
+/* ---------------- SHUFFLE ---------------- */
+function shuffle(arr){
+  let a = [...arr];
+  for(let i=a.length-1;i>0;i--){
+    let j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+/* ---------------- RANDOMIZE ANSWERS ---------------- */
+function randomize(q){
+  let entries = Object.entries(q.a);
+  let shuffled = shuffle(entries);
+
+  let labels = ["A","B","C"];
+  let newA = {};
+  let newC;
+
+  shuffled.forEach((x,i)=>{
+    newA[labels[i]] = x[1];
+    if(x[0] === q.c) newC = labels[i];
+  });
+
+  return {q:q.q, a:newA, c:newC};
+}
+
+/* ---------------- START ---------------- */
+function startQuiz(){
+  let numQ = parseInt(document.getElementById("numQuestions").value);
+  let roundMin = parseInt(document.getElementById("roundTime").value);
+  let secQ = parseInt(document.getElementById("secondsPerQ").value);
+
+  // SAFE VALIDATION (no hard limits like 20)
+  if (
+    isNaN(numQ) || numQ < 1 ||
+    isNaN(roundMin) || roundMin < 1 ||
+    isNaN(secQ) || secQ < 7 || secQ > 15
+  ) {
+    alert("Check inputs:\nQuestions >=1\nRound >=1 min\nSeconds 7–15");
+    return;
+  }
+
+  questions = pickQuestions(questionBank, numQ).map(randomize);
+
+  current = 0;
+  score = 0;
+
+  timeLeftRound = roundMin * 60;
+
+  document.getElementById("landing").classList.add("hidden");
+  document.getElementById("quiz").classList.remove("hidden");
+
+  startRoundTimer();
+  loadQuestion();
+}
+
+/* ---------------- ROUND TIMER ---------------- */
+function startRoundTimer(){
+  roundTimer = setInterval(()=>{
+    timeLeftRound--;
+
+    document.getElementById("roundTimer").innerText =
+      "Round: " + timeLeftRound + "s";
+
+    if(timeLeftRound <= 0){
+      endQuiz();
+    }
+  },1000);
+}
+
+/* ---------------- LOAD QUESTION ---------------- */
+function loadQuestion(){
+  clearInterval(timer);
+  document.getElementById("answers").innerHTML = "";
+
+  let q = questions[current];
+
+  document.getElementById("question").innerText = q.q;
+  document.getElementById("progress").innerText =
+    `Q ${current+1}/${questions.length}`;
+
+  for(let k in q.a){
+    let b = document.createElement("button");
+    b.innerText = k + ": " + q.a[k];
+    b.className = "btn";
+    b.dataset.key = k;
+    b.onclick = select;
+    document.getElementById("answers").appendChild(b);
+  }
+
+  startQTimer();
+}
+
+/* ---------------- QUESTION TIMER ---------------- */
+function startQTimer(){
+  timeLeftQ = parseInt(document.getElementById("secondsPerQ").value);
+
+  document.getElementById("timer").innerText = timeLeftQ + "s";
+
+  timer = setInterval(()=>{
+    timeLeftQ--;
+    document.getElementById("timer").innerText = timeLeftQ + "s";
+
+    if(timeLeftQ <= 0){
+      clearInterval(timer);
+      reveal(null);
+    }
+  },1000);
+}
+
+/* ---------------- ANSWER ---------------- */
+function select(e){
+  clearInterval(timer);
+  reveal(e.target.dataset.key);
+}
+
+/* ---------------- REVEAL ---------------- */
+function reveal(sel){
+  let correct = questions[current].c;
+  let btns = document.getElementById("answers").children;
+
+  for(let b of btns){
+    if(b.dataset.key === correct) b.classList.add("correct");
+    else b.classList.add("wrong");
+    b.disabled = true;
+  }
+
+  if(sel === correct) score += 5;
+
+  setTimeout(next, 900);
+}
+
+/* ---------------- NEXT ---------------- */
+function next(){
+  current++;
+
+  if(current >= questions.length) endQuiz();
+  else loadQuestion();
+}
+
+/* ---------------- END ---------------- */
+function endQuiz(){
+  clearInterval(timer);
+  clearInterval(roundTimer);
+
+  document.getElementById("quiz").classList.add("hidden");
+  document.getElementById("result").classList.remove("hidden");
+
+  document.getElementById("finalScore").innerText =
+    `Score: ${score}/${questions.length * 5}`;
+}
+
+/* ---------------- NAV ---------------- */
+function quitQuiz(){
+  clearInterval(timer);
+  clearInterval(roundTimer);
+  goHome();
+}
+
+function restartQuiz(){
+  document.getElementById("result").classList.add("hidden");
+  startQuiz();
+}
+
+function goHome(){
+  document.getElementById("quiz").classList.add("hidden");
+  document.getElementById("result").classList.add("hidden");
+  document.getElementById("landing").classList.remove("hidden");
+}
+
+</script>
+
+</body>
+</html>
